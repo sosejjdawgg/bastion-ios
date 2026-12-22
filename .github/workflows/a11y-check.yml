@@ -1,0 +1,43 @@
+name: Temporary accessibility check
+on:
+  push:
+    branches: [claude/project-thread-oglfu8]
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: macos-15
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo xcode-select -s "$(ls -d /Applications/Xcode_16*.app | sort -V | tail -1)" && brew install xcodegen && xcodegen generate
+      - name: Build for device
+        run: |
+          set -o pipefail
+          xcodebuild -project Bastion.xcodeproj -scheme Bastion -configuration Release -sdk iphoneos \
+            -destination 'generic/platform=iOS' -derivedDataPath build CODE_SIGNING_ALLOWED=NO build | grep -E "error:|\*\* BUILD"
+      - name: Screenshots at default and largest text sizes
+        run: |
+          set -o pipefail
+          xcodebuild -project Bastion.xcodeproj -scheme Bastion -configuration Release -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath sim CODE_SIGNING_ALLOWED=NO build | grep -E "error:|\*\* BUILD"
+          U=$(xcrun simctl list devices available -j | python3 -c "import sys,json; d=json.load(sys.stdin)['devices']; print([x['udid'] for k,v in sorted(d.items(),reverse=True) if 'iOS' in k for x in v if x['name'].startswith('iPhone')][0])")
+          xcrun simctl boot $U; xcrun simctl bootstatus $U -b
+          xcrun simctl install $U sim/Build/Products/Release-iphonesimulator/Bastion.app
+          mkdir shots
+          A=app.bastion.browser
+          shot() { n=$1; w=$2; shift 2; xcrun simctl terminate $U $A 2>/dev/null || true; xcrun simctl launch $U $A "$@"; sleep $w; xcrun simctl io $U screenshot shots/$n.png; }
+          xcrun simctl launch $U $A -seed; sleep 100
+          for size in large accessibility-extra-extra-extra-large; do
+            xcrun simctl ui $U content_size $size
+            shot $size-home 15
+            shot $size-news 15 -scrollTo NEWSFEED
+            shot $size-globe 15 -scrollTo GLOBE
+            shot $size-web 35 -open https://www.theguardian.com/uk
+            shot $size-shield 40 -open https://www.theguardian.com/uk -sheet shield -sheetDelay 30
+            shot $size-tabs 12 -sheet tabs
+            shot $size-report 12 -sheet report
+          done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: shots, path: shots }
