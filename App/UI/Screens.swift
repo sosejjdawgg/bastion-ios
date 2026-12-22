@@ -208,6 +208,9 @@ struct ControlsScreen: View {
                 case 1: data
                 default: search
                 }
+                Section {
+                    NavigationLink { AboutScreen() } label: { Label("About Bastion", systemImage: "info.circle") }
+                } footer: { Text("Version, privacy and credits") }
             }
             .scrollContentBackground(.hidden).background(Theme.bg)
             .navigationTitle("Controls").navigationBarTitleDisplayMode(.inline)
