@@ -1,0 +1,54 @@
+name: Temporary About screen check
+on:
+  push:
+    branches: [claude/project-thread-4ql3k5]
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: macos-15
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo xcode-select -s "$(ls -d /Applications/Xcode_16*.app | sort -V | tail -1)" && brew install xcodegen
+      - name: Core tests
+        run: cd Core && swift test
+      - name: Build unmodified app for device
+        run: |
+          set -o pipefail
+          xcodegen generate
+          xcodebuild -project Bastion.xcodeproj -scheme Bastion -configuration Release -sdk iphoneos \
+            -destination 'generic/platform=iOS' -derivedDataPath build CODE_SIGNING_ALLOWED=NO build | grep -E "error:|warning:.*(About|Credits)|\*\* BUILD"
+          ls -la build/Build/Products/Release-iphoneos/Bastion.app/gpl-3.0.txt || find build/Build/Products/Release-iphoneos/Bastion.app -name 'gpl*'
+      - name: Screenshots, with sheets rerouted for this run only
+        run: |
+          python3 - <<'PY'
+          p='App/UI/RootView.swift'; s=open(p).read()
+          def r(a,b):
+              global s
+              assert s.count(a)==1, a
+              s=s.replace(a,b)
+          r('case .arrange: ArrangeHomeScreen()','case .arrange: NavigationStack { AboutScreen() }')
+          r('case .library: LibraryScreen()','case .library: NavigationStack { AboutScreen().defaultScrollAnchor(.bottom) }')
+          r('case .sources: SourcesScreen()','case .sources: NavigationStack { LicenseScreen(file: "gpl-3.0") }')
+          r('case .report: ReportScreen()','case .report: NavigationStack { CreditScreen(credit: Credits.filterLists[0]) }')
+          open(p,'w').write(s)
+          p='App/UI/Screens.swift'; s=open(p).read()
+          r('@State private var tabSel = 0','@State private var tabSel = 2')
+          r('.navigationTitle("Controls")','.defaultScrollAnchor(.bottom).navigationTitle("Controls")')
+          open(p,'w').write(s)
+          PY
+          xcodebuild -project Bastion.xcodeproj -scheme Bastion -configuration Release -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath sim IPHONEOS_DEPLOYMENT_TARGET=17.0 CODE_SIGNING_ALLOWED=NO build | grep -E "error:|\*\* BUILD"
+          U=$(xcrun simctl list devices available -j | python3 -c "import sys,json; d=json.load(sys.stdin)['devices']; print([x['udid'] for k,v in sorted(d.items(),reverse=True) if 'iOS' in k for x in v if x['name'].startswith('iPhone')][0])")
+          xcrun simctl boot $U; xcrun simctl bootstatus $U -b
+          xcrun simctl install $U sim/Build/Products/Release-iphonesimulator/Bastion.app
+          mkdir shots
+          for s in arrange library sources report controls; do
+            xcrun simctl terminate $U app.bastion.browser 2>/dev/null || true
+            xcrun simctl launch $U app.bastion.browser -sheet $s; sleep 25
+            xcrun simctl io $U screenshot shots/$s.png
+          done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: shots, path: shots }
