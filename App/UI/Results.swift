@@ -81,6 +81,8 @@ struct ShieldSheet: View {
     @EnvironmentObject var tm: TabManager
     @EnvironmentObject var router: Router
     @Environment(\.dismiss) var dismiss
+    @ScaledMetric(relativeTo: .title) var gradeBox: CGFloat = 56
+    @ScaledMetric(relativeTo: .largeTitle) var heroSize: CGFloat = 44
 
     var body: some View {
         NavigationStack {
@@ -88,8 +90,9 @@ struct ShieldSheet: View {
                 VStack(alignment: .leading, spacing: 14) {
                     if let page = stats.page(tab.id), tab.content == .web {
                         HStack(spacing: 14) {
-                            Text(String(page.grade)).font(.system(size: 28, weight: .bold)).foregroundStyle(gradeColor(page.grade))
-                                .frame(width: 56, height: 56).background(RoundedRectangle(cornerRadius: 16).fill(gradeColor(page.grade).opacity(0.15)))
+                            Text(String(page.grade)).font(.title.weight(.bold)).foregroundStyle(gradeColor(page.grade))
+                                .frame(width: gradeBox, height: gradeBox).background(RoundedRectangle(cornerRadius: 16).fill(gradeColor(page.grade).opacity(0.15)))
+                                .accessibilityLabel("Grade \(String(page.grade))")
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(page.host).font(.headline).foregroundStyle(Theme.text).lineLimit(1)
                                 Text(gradeText(page.grade)).font(.caption).foregroundStyle(Theme.muted)
@@ -142,7 +145,7 @@ struct ShieldSheet: View {
                         }
                     } else {
                         VStack(spacing: 10) {
-                            Image(systemName: "shield.lefthalf.filled").font(.system(size: 44)).foregroundStyle(Theme.teal)
+                            Image(systemName: "shield.lefthalf.filled").font(.system(size: heroSize)).foregroundStyle(Theme.teal).accessibilityHidden(true)
                             Text("Shields are up").font(.title2.weight(.semibold)).foregroundStyle(Theme.text)
                             Text("Open a website to see exactly who tried to track you there.").font(.subheadline).foregroundStyle(Theme.muted)
                         }.frame(maxWidth: .infinity).padding(.vertical, 30)
@@ -186,6 +189,11 @@ struct ReaderScreen: View {
     @Environment(\.dismiss) var dismiss
     @State private var article: Reader.Article?
     @State private var failed = false
+    // the reader's own A−/A+ setting multiplies the system text size
+    @ScaledMetric(relativeTo: .title2) var titleSize: CGFloat = 24
+    @ScaledMetric(relativeTo: .headline) var headingSize: CGFloat = 19
+    @ScaledMetric(relativeTo: .body) var bodySize: CGFloat = 17
+    @ScaledMetric(relativeTo: .body) var bodySpacing: CGFloat = 5
 
     var body: some View {
         let scale = CGFloat(settings.readerTextScale) / 100
@@ -194,18 +202,18 @@ struct ReaderScreen: View {
                 if let a = article {
                     ScrollView {
                         VStack(alignment: .leading, spacing: 14) {
-                            Text(a.title.nilIfBlank ?? item.title).font(.system(size: 24 * scale, weight: .bold)).foregroundStyle(Theme.text)
+                            Text(a.title.nilIfBlank ?? item.title).font(.system(size: titleSize * scale, weight: .bold)).foregroundStyle(Theme.text)
                             Text([a.byline, a.site ?? MediaStore.shared.name(of: item.sourceId).nilIfBlank, item.publishedAt > 0 ? timeAgo(item.publishedAt) : nil,
                                   "\(max(1, a.words / 230)) min read"].compactMap { $0 }.joined(separator: " · "))
                                 .font(.caption.weight(.medium)).foregroundStyle(Theme.muted)
                             ForEach(Array(a.blocks.enumerated()), id: \.offset) { _, b in
                                 switch b.kind {
-                                case .HEADING: Text(b.text).font(.system(size: 19 * scale, weight: .semibold)).foregroundStyle(Theme.text).padding(.top, 6)
+                                case .HEADING: Text(b.text).font(.system(size: headingSize * scale, weight: .semibold)).foregroundStyle(Theme.text).padding(.top, 6)
                                 case .QUOTE:
-                                    Text(b.text).font(.system(size: 17 * scale)).italic().foregroundStyle(Theme.text.opacity(0.85))
+                                    Text(b.text).font(.system(size: bodySize * scale)).italic().foregroundStyle(Theme.text.opacity(0.85))
                                         .padding(.leading, 14).overlay(Rectangle().fill(Theme.teal).frame(width: 3), alignment: .leading)
-                                case .BULLET: HStack(alignment: .top, spacing: 8) { Text("•"); Text(b.text) }.font(.system(size: 17 * scale)).foregroundStyle(Theme.text)
-                                case .PARAGRAPH: Text(b.text).font(.system(size: 17 * scale)).lineSpacing(5 * scale).foregroundStyle(Theme.text)
+                                case .BULLET: HStack(alignment: .top, spacing: 8) { Text("•"); Text(b.text) }.font(.system(size: bodySize * scale)).foregroundStyle(Theme.text)
+                                case .PARAGRAPH: Text(b.text).font(.system(size: bodySize * scale)).lineSpacing(bodySpacing * scale).foregroundStyle(Theme.text)
                                 }
                             }
                             Button("Open the full page") { openPage() }.padding(.vertical, 24)
@@ -218,10 +226,10 @@ struct ReaderScreen: View {
             .background(Theme.bg)
             .navigationTitle(MediaStore.shared.name(of: item.sourceId)).navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button { dismiss() } label: { Image(systemName: "chevron.left") } }
+                ToolbarItem(placement: .cancellationAction) { Button { dismiss() } label: { Image(systemName: "chevron.left") }.accessibilityLabel("Back") }
                 ToolbarItemGroup(placement: .primaryAction) {
-                    Button("A−") { settings.readerTextScale = max(80, settings.readerTextScale - 10) }
-                    Button("A+") { settings.readerTextScale = min(160, settings.readerTextScale + 10) }
+                    Button("A−") { settings.readerTextScale = max(80, settings.readerTextScale - 10) }.accessibilityLabel("Smaller text")
+                    Button("A+") { settings.readerTextScale = min(160, settings.readerTextScale + 10) }.accessibilityLabel("Larger text")
                     Button("Full page") { openPage() }
                 }
             }
