@@ -119,6 +119,7 @@ struct AlertToast: View {
             }
             Spacer(minLength: 0)
             Button { dismiss() } label: { Image(systemName: "xmark").font(.caption).foregroundStyle(Theme.muted) }
+                .accessibilityLabel("Dismiss alert")
         }
         .padding(12)
         .background(RoundedRectangle(cornerRadius: 14).fill(Theme.surfaceHighest).shadow(radius: 12))
@@ -137,6 +138,7 @@ struct BottomBar: View {
     @EnvironmentObject var router: Router
     @EnvironmentObject var stats: PrivacyStats
     @EnvironmentObject var library: Library
+    @ScaledMetric(relativeTo: .caption2) var tabBox: CGFloat = 22
 
     var body: some View {
         let accent = tab.isPrivate ? Theme.purple : Theme.teal
@@ -149,32 +151,35 @@ struct BottomBar: View {
                     shieldButton(accent)
                     Button { router.sheet = .address } label: {
                         HStack(spacing: 6) {
-                            if tab.content == .web && tab.loadFailure == nil && tab.url.hasPrefix("https") { Image(systemName: "lock.fill").font(.caption2).foregroundStyle(Theme.muted) }
+                            if tab.content == .web && tab.loadFailure == nil && tab.url.hasPrefix("https") { Image(systemName: "lock.fill").font(.caption2).foregroundStyle(Theme.muted).accessibilityLabel("Secure connection") }
                             Text(tab.content == .results ? tab.query : (URLs.host(tab.url)?.removingPrefix("www.") ?? tab.url))
                                 .font(.subheadline).foregroundStyle(Theme.text).lineLimit(1)
                             Spacer(minLength: 0)
                         }
                         .padding(.horizontal, 14).frame(height: 40)
                         .background(Capsule().fill(Theme.surfaceHigh))
-                    }.buttonStyle(.plain)
+                    }.buttonStyle(.plain).accessibilityHint("Edits the address or search")
                     if tab.content == .web {
                         Button { tab.loading ? tm.stop(tab) : tm.reload(tab) } label: {
                             Image(systemName: tab.loading ? "xmark" : "arrow.clockwise").foregroundStyle(Theme.muted).frame(width: 36, height: 40)
-                        }
+                        }.accessibilityLabel(tab.loading ? "Stop loading" : "Refresh")
                     }
                 }
                 .padding(.horizontal, 12).padding(.top, 8)
             }
             HStack {
-                bar("chevron.left", enabled: tab.content != .home) { tm.goBack(tab) }
-                bar("chevron.right", enabled: tab.canGoForward && tab.content == .web) { tm.goForward(tab) }
-                bar("house", enabled: tab.content != .home) { tm.goHome(tab) }
+                bar("chevron.left", "Back", enabled: tab.content != .home) { tm.goBack(tab) }
+                bar("chevron.right", "Forward", enabled: tab.canGoForward && tab.content == .web) { tm.goForward(tab) }
+                bar("house", "Home", enabled: tab.content != .home) { tm.goHome(tab) }
                 Button { router.sheet = .tabs } label: {
                     ZStack {
-                        RoundedRectangle(cornerRadius: 5).stroke(tab.isPrivate ? Theme.purple : Theme.text, lineWidth: 1.6).frame(width: 22, height: 22)
+                        RoundedRectangle(cornerRadius: 5).stroke(tab.isPrivate ? Theme.purple : Theme.text, lineWidth: 1.6).frame(width: tabBox, height: tabBox)
                         Text("\(tm.tabs.count)").font(.caption2.weight(.bold)).foregroundStyle(tab.isPrivate ? Theme.purple : Theme.text)
                     }.frame(maxWidth: .infinity, minHeight: 44)
                 }
+                .accessibilityLabel(tab.isPrivate ? "Tabs, private" : "Tabs")
+                .accessibilityValue("\(tm.tabs.count) open")
+                .accessibilityShowsLargeContentViewer { Label("Tabs", systemImage: "square.on.square") }
                 Menu {
                     Button { tm.newTab(isPrivate: false) } label: { Label("New tab", systemImage: "plus.square") }
                     Button { tm.newTab(isPrivate: true) } label: { Label("New private tab", systemImage: "eyeglasses") }
@@ -194,12 +199,15 @@ struct BottomBar: View {
                         Button(role: .destructive) { tm.closeAllPrivate() } label: { Label("Close private tabs", systemImage: "xmark.circle") }
                     }
                 } label: {
-                    Image(systemName: "ellipsis").font(.system(size: 18, weight: .semibold)).foregroundStyle(Theme.text).frame(maxWidth: .infinity, minHeight: 44)
+                    Image(systemName: "ellipsis").font(.body.weight(.semibold)).foregroundStyle(Theme.text).frame(maxWidth: .infinity, minHeight: 44)
                 }
+                .accessibilityLabel("More")
             }
             .padding(.horizontal, 8)
         }
         .background(Theme.bg.opacity(0.98))
+        // the bar stays compact, like the system's own; past this size, touch and hold a button to see it enlarged
+        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
     }
 
     private func shieldButton(_ accent: Color) -> some View {
@@ -207,21 +215,28 @@ struct BottomBar: View {
         let n = snap?.blockedCount ?? 0
         return Button { router.sheet = .shield } label: {
             ZStack(alignment: .topTrailing) {
-                Image(systemName: "shield.lefthalf.filled").font(.system(size: 20)).foregroundStyle(snap.map { gradeColor($0.grade) } ?? accent)
+                Image(systemName: "shield.lefthalf.filled").font(.title3).foregroundStyle(snap.map { gradeColor($0.grade) } ?? accent)
                     .frame(width: 36, height: 40)
                 if n > 0 {
-                    Text(n > 99 ? "99+" : "\(n)").font(.system(size: 9, weight: .bold)).foregroundStyle(Theme.bg)
+                    Text(n > 99 ? "99+" : "\(n)").font(.caption2.weight(.bold)).foregroundStyle(Theme.bg)
+                        .dynamicTypeSize(...DynamicTypeSize.xLarge) // it sits on top of the shield
                         .padding(.horizontal, 4).padding(.vertical, 1).background(Capsule().fill(accent)).offset(x: 2, y: 2)
                 }
             }
         }
+        .accessibilityLabel("Shields")
+        .accessibilityValue(snap.map { "\($0.blockedCount) blocked, grade \($0.grade)" } ?? "")
+        .accessibilityShowsLargeContentViewer { Label("Shields, \(n) blocked", systemImage: "shield.lefthalf.filled") }
     }
 
-    private func bar(_ icon: String, enabled: Bool, _ action: @escaping () -> Void) -> some View {
+    private func bar(_ icon: String, _ label: String, enabled: Bool, _ action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            Image(systemName: icon).font(.system(size: 18, weight: .medium)).foregroundStyle(enabled ? Theme.text : Theme.muted.opacity(0.4))
+            Image(systemName: icon).font(.body.weight(.medium)).foregroundStyle(enabled ? Theme.text : Theme.muted.opacity(0.4))
                 .frame(maxWidth: .infinity, minHeight: 44)
-        }.disabled(!enabled)
+        }
+        .disabled(!enabled)
+        .accessibilityLabel(label)
+        .accessibilityShowsLargeContentViewer { Label(label, systemImage: icon) }
     }
 }
 

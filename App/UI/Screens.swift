@@ -35,10 +35,10 @@ struct TabTile: View {
         Button(action: open) {
             VStack(alignment: .leading, spacing: 8) {
                 HStack {
-                    if tab.isPrivate { Image(systemName: "eyeglasses").foregroundStyle(Theme.purple) }
+                    if tab.isPrivate { Image(systemName: "eyeglasses").foregroundStyle(Theme.purple).accessibilityLabel("Private") }
                     Text(tab.displayTitle).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text).lineLimit(2)
                     Spacer()
-                    Button(action: close) { Image(systemName: "xmark").font(.caption.weight(.bold)).foregroundStyle(Theme.muted).padding(6) }
+                    Button(action: close) { Image(systemName: "xmark").font(.caption.weight(.bold)).foregroundStyle(Theme.muted).padding(6) }.accessibilityLabel("Close tab")
                 }
                 Spacer()
                 HStack {
@@ -50,7 +50,10 @@ struct TabTile: View {
             .padding(12).frame(height: 140).frame(maxWidth: .infinity)
             .card(16, color: tab.isPrivate ? Theme.purple.opacity(0.12) : Theme.surface)
             .overlay(RoundedRectangle(cornerRadius: 16).stroke(selected ? (tab.isPrivate ? Theme.purple : Theme.teal) : .clear, lineWidth: 2))
-        }.buttonStyle(.plain)
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(selected ? .isSelected : [])
+        .accessibilityAction(named: "Close tab", close) // the × is inside this button, so VoiceOver can't reach it on its own
     }
 }
 
@@ -60,6 +63,7 @@ struct ReportScreen: View {
     @EnvironmentObject var stats: PrivacyStats
     @Environment(\.dismiss) var dismiss
     @State private var confirmReset = false
+    @ScaledMetric(relativeTo: .largeTitle) var totalSize: CGFloat = 44
 
     var body: some View {
         let s = stats.summary
@@ -68,7 +72,7 @@ struct ReportScreen: View {
                 VStack(alignment: .leading, spacing: 14) {
                     VStack(alignment: .leading, spacing: 4) {
                         Text("Blocked since \(Date(timeIntervalSince1970: Double(s.since) / 1000).formatted(date: .abbreviated, time: .omitted))").font(.caption).foregroundStyle(Theme.muted)
-                        Text(formatCount(s.totalBlocked)).font(.system(size: 44, weight: .bold)).foregroundStyle(Theme.teal)
+                        Text(formatCount(s.totalBlocked)).font(.system(size: totalSize, weight: .bold)).foregroundStyle(Theme.teal).lineLimit(1).minimumScaleFactor(0.5)
                         Text("ads, trackers and threats stopped before they loaded").font(.caption).foregroundStyle(Theme.muted)
                         DayBars(days: s.last7Days).padding(.top, 10)
                     }.padding(18).frame(maxWidth: .infinity, alignment: .leading).card(20)
@@ -296,6 +300,7 @@ struct ControlsScreen: View {
                         Text(r.displayName).font(.subheadline)
                         Spacer()
                         Button { WKWebsiteDataStore.default().removeData(ofTypes: r.dataTypes, for: [r]) { loadSiteData() } } label: { Image(systemName: "trash") }.foregroundStyle(Theme.danger)
+                            .accessibilityLabel("Delete data for \(r.displayName)")
                     }
                 }
             }
@@ -455,7 +460,7 @@ struct SourcesScreen: View {
             .scrollContentBackground(.hidden).background(Theme.bg)
             .navigationTitle("Sources").navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button { adding = true } label: { Image(systemName: "plus") } }
+                ToolbarItem(placement: .cancellationAction) { Button { adding = true } label: { Image(systemName: "plus") }.accessibilityLabel("Add source") }
                 ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
             }
             .sheet(item: $editing) { s in SourceSheet(sourceId: s.id).environmentObject(media).preferredColorScheme(.dark) }
@@ -636,7 +641,7 @@ struct ArrangeHomeScreen: View {
                             Spacer()
                             Button { HomeLayout.setHidden(key, !hidden); UIImpactFeedbackGenerator(style: .light).impactOccurred() } label: {
                                 Image(systemName: hidden ? "eye.slash" : "eye").foregroundStyle(hidden ? Theme.muted : Theme.text)
-                            }.buttonStyle(.borderless)
+                            }.buttonStyle(.borderless).accessibilityLabel(hidden ? "Show \(HomeLayout.title(key))" : "Hide \(HomeLayout.title(key))")
                         }.padding(.vertical, 4)
                     }
                     .onMove { from, to in

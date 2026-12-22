@@ -88,6 +88,7 @@ struct HomeView: View {
     @EnvironmentObject var stats: PrivacyStats
     @State private var query = ""
     @State private var addChannel = false
+    @ScaledMetric(relativeTo: .title) var logoBox: CGFloat = 64
 
     var body: some View {
         let accent = tab.isPrivate ? Theme.purple : Theme.teal
@@ -96,9 +97,9 @@ struct HomeView: View {
             LazyVStack(spacing: 0) {
                 VStack(spacing: 10) {
                     ZStack {
-                        RoundedRectangle(cornerRadius: 18, style: .continuous).fill(accent.opacity(0.14)).frame(width: 64, height: 64)
-                        Image(systemName: tab.isPrivate ? "eyeglasses" : "shield.fill").font(.system(size: 28)).foregroundStyle(accent)
-                    }
+                        RoundedRectangle(cornerRadius: 18, style: .continuous).fill(accent.opacity(0.14)).frame(width: logoBox, height: logoBox)
+                        Image(systemName: tab.isPrivate ? "eyeglasses" : "shield.fill").font(.title).foregroundStyle(accent)
+                    }.accessibilityHidden(true)
                     Text(tab.isPrivate ? "Private tab" : "Bastion").font(.largeTitle.weight(.bold)).foregroundStyle(Theme.text)
                     Text(tab.isPrivate ? "Nothing from this tab is kept. Cookies and storage vanish when you close it." : "Private search, ranked on your phone")
                         .font(.body).foregroundStyle(Theme.text.opacity(0.85)).multilineTextAlignment(.center)
@@ -106,7 +107,7 @@ struct HomeView: View {
                 .padding(.top, 36)
 
                 HStack(spacing: 10) {
-                    Image(systemName: "magnifyingglass").foregroundStyle(accent)
+                    Image(systemName: "magnifyingglass").foregroundStyle(accent).accessibilityHidden(true)
                     TextField("Search privately or type a URL", text: $query)
                         .textInputAutocapitalization(.never).autocorrectionDisabled().keyboardType(.webSearch).submitLabel(.search)
                         .onSubmit { let q = query; query = ""; tm.openUserInput(tab, q) }
@@ -122,8 +123,9 @@ struct HomeView: View {
                         HStack(spacing: 8) {
                             ForEach(library.queries, id: \.self) { q in
                                 HStack(spacing: 6) {
-                                    Text(q).lineLimit(1).font(.subheadline)
+                                    Text(q).lineLimit(1).font(.subheadline).accessibilityAddTraits(.isButton)
                                     Button { library.removeQuery(q) } label: { Image(systemName: "xmark").font(.caption2) }.foregroundStyle(Theme.muted)
+                                        .accessibilityLabel("Remove \(q) from recent searches")
                                 }
                                 .padding(.horizontal, 12).frame(height: 32)
                                 .overlay(Capsule().stroke(Theme.outline))
@@ -257,18 +259,20 @@ struct ModuleHeader: View {
                     if let leading { leading }
                     Text(title).font(.headline).foregroundStyle(Theme.text).lineLimit(1)
                     if let sub { Text(sub).font(.caption.weight(.medium)).foregroundStyle(Theme.muted).lineLimit(1) }
-                    Image(systemName: collapsed ? "chevron.down" : "chevron.up").font(.caption.weight(.semibold)).foregroundStyle(Theme.muted)
+                    Image(systemName: collapsed ? "chevron.down" : "chevron.up").font(.caption.weight(.semibold)).foregroundStyle(Theme.muted).accessibilityHidden(true)
                     Spacer(minLength: 0)
                 }.contentShape(Rectangle())
-            }.buttonStyle(.plain)
+            }
+            .buttonStyle(.plain)
+            .accessibilityValue(collapsed ? "Collapsed" : "Expanded")
             if !collapsed, let onRefresh {
                 if refreshing { ProgressView().controlSize(.small).frame(width: 36) }
-                else { Button(action: onRefresh) { Image(systemName: "arrow.clockwise").foregroundStyle(Theme.muted).frame(width: 36, height: 36) } }
+                else { Button(action: onRefresh) { Image(systemName: "arrow.clockwise").foregroundStyle(Theme.muted).frame(width: 36, height: 36) }.accessibilityLabel("Refresh \(title)") }
             }
             Button(action: onAdd) { Image(systemName: "plus").font(.body.weight(.semibold)).foregroundStyle(Theme.teal).frame(width: 36, height: 36) }
-                .accessibilityLabel("Add source")
+                .accessibilityLabel("Add source to \(title)")
             Button(action: onSettings) { Image(systemName: "gearshape.fill").foregroundStyle(Theme.muted).frame(width: 36, height: 36) }
-                .accessibilityLabel("Module settings")
+                .accessibilityLabel("\(title) settings")
         }
     }
 }
