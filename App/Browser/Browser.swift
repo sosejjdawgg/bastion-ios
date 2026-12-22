@@ -20,6 +20,8 @@ final class BrowserTab: ObservableObject, Identifiable {
     @Published var searching = false
     @Published var outcome: SearchOutcome?
     @Published var parked = false
+    /// Set while the error page is showing because the last page couldn't be loaded.
+    @Published var loadFailure: LoadFailure?
     @Published var noticeDismissedFor: String?
     /// Where the user asked to go (a redirect keeps pointing at this, so Web history looks up the right site).
     @Published var intendedUrl: String?
@@ -187,6 +189,7 @@ final class TabManager: NSObject, ObservableObject {
     func navigate(_ tab: BrowserTab, _ url: String) {
         tab.intendedUrl = url
         tab.noticeDismissedFor = nil
+        tab.loadFailure = nil
         switch prepare(tab, url) {
         case .go(let u): load(tab, u)
         case .warn(let u, let info): showWarning(tab, u, info)
@@ -204,18 +207,35 @@ final class TabManager: NSObject, ObservableObject {
         wv.load(req)
     }
 
-    func reload(_ tab: BrowserTab) { tab.webView?.reload() }
+    func reload(_ tab: BrowserTab) { if tab.loadFailure != nil { retry(tab) } else { tab.webView?.reload() } }
+
+    /// Tries the failed address again. The error page stays up until a page arrives.
+    func retry(_ tab: BrowserTab) { if let f = tab.loadFailure { load(tab, f.url) } }
+
     func stop(_ tab: BrowserTab) { tab.webView?.stopLoading() }
 
     @discardableResult
     func goBack(_ tab: BrowserTab) -> Bool {
+        if tab.content == .web && tab.loadFailure != nil {
+            tab.loadFailure = nil
+            // the failed page never replaced the one before it, so going back means showing that one again
+            if let wv = tab.webView {
+                // during a retry, url is still the failed address; the history list has the page on screen
+                let shown = wv.isLoading ? wv.backForwardList.currentItem?.url : wv.url
+                wv.stopLoading()
+                if let u = shown?.absoluteString, u.hasPrefix("http") {
+                    tab.intendedUrl = nil; tab.url = u; tab.title = wv.title ?? ""; tab.parked = Parking.looksParked(u)
+                    return true
+                }
+            }
+        }
         if tab.content == .web, let wv = tab.webView, wv.canGoBack { tab.intendedUrl = nil; wv.goBack(); return true }
         if tab.content == .web && tab.openedFromResults && tab.outcome != nil { tab.content = .results; tab.openedFromResults = false; return true }
         if tab.content != .home { tab.content = .home; return true }
         return false
     }
 
-    func goForward(_ tab: BrowserTab) { if let wv = tab.webView, wv.canGoForward { tab.intendedUrl = nil; wv.goForward() } }
+    func goForward(_ tab: BrowserTab) { if let wv = tab.webView, wv.canGoForward { tab.intendedUrl = nil; tab.loadFailure = nil; wv.goForward() } }
 
     func goHome(_ tab: BrowserTab) { tab.content = .home }
 
@@ -261,8 +281,8 @@ final class TabManager: NSObject, ObservableObject {
         #endif
         tab.observers = [
             wv.observe(\.estimatedProgress) { [weak tab] w, _ in Task { @MainActor in tab?.progress = w.estimatedProgress } },
-            wv.observe(\.title) { [weak tab] w, _ in Task { @MainActor in if let t = w.title, !t.isEmpty { tab?.title = t } } },
-            wv.observe(\.url) { [weak tab] w, _ in Task { @MainActor in if let u = w.url?.absoluteString, u.hasPrefix("http") { tab?.url = u } } },
+            wv.observe(\.title) { [weak tab] w, _ in Task { @MainActor in if let tab, tab.loadFailure == nil, let t = w.title, !t.isEmpty { tab.title = t } } },
+            wv.observe(\.url) { [weak tab] w, _ in Task { @MainActor in if let tab, tab.loadFailure == nil, let u = w.url?.absoluteString, u.hasPrefix("http") { tab.url = u } } },
             wv.observe(\.canGoBack) { [weak tab] w, _ in Task { @MainActor in tab?.canGoBack = w.canGoBack } },
             wv.observe(\.canGoForward) { [weak tab] w, _ in Task { @MainActor in tab?.canGoForward = w.canGoForward } },
             wv.observe(\.isLoading) { [weak tab] w, _ in Task { @MainActor in tab?.loading = w.isLoading } }
@@ -305,6 +325,7 @@ final class TabManager: NSObject, ObservableObject {
     private func showWarning(_ tab: BrowserTab, _ url: String, _ info: TrackerInfo) {
         let wv = ensureWebView(tab)
         tab.content = .web
+        tab.loadFailure = nil
         tab.url = url
         tab.title = "Blocked: dangerous site"
         let h = (URLs.host(url) ?? url).htmlEscaped
@@ -317,6 +338,7 @@ final class TabManager: NSObject, ObservableObject {
 
     private func showHttpsFailed(_ tab: BrowserTab, _ httpsUrl: String) {
         guard let wv = tab.webView else { return }
+        tab.loadFailure = nil
         let httpUrl = httpsUrl.replacingOccurrences(of: "https://", with: "http://")
         let h = (URLs.host(httpsUrl) ?? httpsUrl).htmlEscaped
         wv.loadHTMLString(TabManager.interstitial("No secure connection available",
@@ -392,7 +414,9 @@ extension TabManager: WKNavigationDelegate, WKUIDelegate, WKDownloadDelegate {
     }
 
     func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) {
-        guard let tab = tab(for: webView), let u = webView.url?.absoluteString, u.hasPrefix("http") else { return }
+        guard let tab = tab(for: webView) else { return }
+        tab.loadFailure = nil
+        guard let u = webView.url?.absoluteString, u.hasPrefix("http") else { return }
         tab.url = u
         if tab.intendedUrl == nil { tab.intendedUrl = u }
         tab.parked = Parking.looksParked(u)
@@ -418,11 +442,17 @@ extension TabManager: WKNavigationDelegate, WKUIDelegate, WKDownloadDelegate {
         guard let tab = tab(for: webView) else { return }
         tab.loading = false
         let ns = error as NSError
-        if ns.code == NSURLErrorCancelled { return }
-        if let failing = (ns.userInfo[NSURLErrorFailingURLErrorKey] as? URL)?.absoluteString, failing.hasPrefix("https://"),
+        let failing = (ns.userInfo[NSURLErrorFailingURLErrorKey] as? URL)?.absoluteString ?? tab.url
+        guard let failure = LoadFailure(domain: ns.domain, code: ns.code, url: failing, detail: ns.localizedDescription) else { return }
+        if failure.httpMightWork, failing.hasPrefix("https://"),
            let h = URLs.host(failing), tab.upgradedHosts.contains(h), !tab.httpAllowedHosts.contains(h) {
             showHttpsFailed(tab, failing)
+            return
         }
+        tab.loadFailure = failure
+        tab.url = failing
+        tab.title = ""
+        tab.parked = false
     }
 
     func webView(_ webView: WKWebView, navigationAction: WKNavigationAction, didBecome download: WKDownload) { download.delegate = self }
