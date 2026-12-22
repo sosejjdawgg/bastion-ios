@@ -106,6 +106,9 @@ struct HomeView: View {
                 }
                 .padding(.top, 36)
 
+                // edge to edge, with his feet on the top of the search bar; in front of everything, so the debris is too
+                FighterStage(isPrivate: tab.isPrivate).padding(.horizontal, -16).padding(.top, 6).zIndex(1)
+
                 HStack(spacing: 10) {
                     Image(systemName: "magnifyingglass").foregroundStyle(accent).accessibilityHidden(true)
                     TextField("Search privately or type a URL", text: $query)
@@ -116,7 +119,6 @@ struct HomeView: View {
                 .padding(.horizontal, 18).frame(height: 54)
                 .background(Capsule().fill(Theme.surface))
                 .overlay(Capsule().stroke(Theme.outline, lineWidth: 1))
-                .padding(.top, 26)
 
                 if !tab.isPrivate && !library.queries.isEmpty {
                     ScrollView(.horizontal, showsIndicators: false) {

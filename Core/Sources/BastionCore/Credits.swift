@@ -68,7 +68,13 @@ public enum Credits {
                license: "MIT",
                detail: "Reads HTML for search results, feeds and reader view.",
                links: [.init(title: "SwiftSoup on GitHub", url: "https://github.com/scinfu/SwiftSoup")],
-               licenseFile: nil, notice: mit("2016 Nabil Chatbi"))
+               licenseFile: nil, notice: mit("2016 Nabil Chatbi")),
+        Credit(id: "threejs", name: "three.js", author: "three.js authors",
+               listIds: [],
+               license: "MIT",
+               detail: "Draws the animated stickman on the home page.",
+               links: [.init(title: "threejs.org", url: "https://threejs.org")],
+               licenseFile: nil, notice: mit("2010-2026 three.js authors"))
     ]
 
     private static func mit(_ holder: String) -> String {
