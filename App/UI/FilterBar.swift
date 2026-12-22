@@ -31,10 +31,10 @@ struct FilterBar: View {
         return VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 8) {
                 HStack(spacing: 8) {
-                    Image(systemName: "magnifyingglass").font(.subheadline).foregroundStyle(Theme.muted)
+                    Image(systemName: "magnifyingglass").font(.subheadline).foregroundStyle(Theme.muted).accessibilityHidden(true)
                     TextField("Search \(noun.lowercased())", text: Binding(get: { f.query }, set: { var n = f; n.query = $0; setF(n) }))
                         .font(.subheadline).textInputAutocapitalization(.never).autocorrectionDisabled().submitLabel(.search)
-                    if !f.query.isEmpty { Button { var n = f; n.query = ""; setF(n) } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(Theme.muted) } }
+                    if !f.query.isEmpty { Button { var n = f; n.query = ""; setF(n) } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(Theme.muted) }.accessibilityLabel("Clear search") }
                 }
                 .padding(.horizontal, 14).frame(height: 42).background(Capsule().fill(Theme.surfaceHigh))
                 let n = f.activeCount - (f.query.isBlank ? 0 : 1)

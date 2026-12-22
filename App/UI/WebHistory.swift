@@ -152,6 +152,7 @@ struct RedirectNotice: View {
                 Spacer()
                 Button(tab.parked ? "See how it was" : "History") { router.sheet = .webHistory }.font(.caption.weight(.semibold)).foregroundStyle(Theme.teal)
                 Button { tab.noticeDismissedFor = tab.url } label: { Image(systemName: "xmark").font(.caption2) }.foregroundStyle(Theme.muted)
+                    .accessibilityLabel("Dismiss notice")
             }
             .padding(.horizontal, 14).padding(.vertical, 8).background(Theme.surfaceHigh)
         }

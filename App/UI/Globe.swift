@@ -43,22 +43,10 @@ struct WorldGlobe: View {
         let clusters = model.clusters(window)
         let stories = clusters.reduce(0) { $0 + $1.count }
         VStack(spacing: 6) {
-            HStack(alignment: .top) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("WORLD EVENTS").font(.system(size: 11, weight: .semibold)).tracking(3).foregroundStyle(Theme.teal)
-                    Text(clusters.isEmpty ? "No mapped stories yet" : "\(clusters.count) hotspots · \(stories) stories").font(.caption2).foregroundStyle(Theme.muted)
-                }
-                Spacer()
-                HStack(spacing: 4) {
-                    ForEach(EventWindow.allCases, id: \.self) { w in
-                        Button { window = w; selected = nil } label: {
-                            Text(w.label).font(.system(size: 10, weight: .semibold)).tracking(1).foregroundStyle(w == window ? Theme.teal : Theme.muted)
-                                .padding(.horizontal, 7).padding(.vertical, 3)
-                                .background(RoundedRectangle(cornerRadius: 6).fill(w == window ? Theme.teal.opacity(0.12) : .clear))
-                                .overlay(RoundedRectangle(cornerRadius: 6).stroke(w == window ? Theme.teal : Theme.outline, lineWidth: 0.8))
-                        }.buttonStyle(.plain)
-                    }
-                }
+            // side by side when it fits, stacked at large text sizes
+            ViewThatFits(in: .horizontal) {
+                HStack(alignment: .top) { heading(clusters.count, stories); Spacer(); windowPicker }
+                VStack(alignment: .leading, spacing: 6) { heading(clusters.count, stories); windowPicker }.frame(maxWidth: .infinity, alignment: .leading)
             }
             GeometryReader { g in
                 let size = g.size
@@ -68,6 +56,7 @@ struct WorldGlobe: View {
                         Canvas { c, sz in draw(c, sz, clusters, ctx.date) }
                     }
                     .allowsHitTesting(false)
+                    .dynamicTypeSize(...DynamicTypeSize.accessibility1) // place labels have to fit around the globe
                     // the touch area is the disc only
                     Circle().fill(Color.white.opacity(0.001)).frame(width: radius * 2.12, height: radius * 2.12)
                         .contentShape(Circle())
@@ -103,6 +92,28 @@ struct WorldGlobe: View {
             }
         }
         .sheet(item: $selected) { c in ClusterSheet(cluster: c, tab: tab).environmentObject(media).preferredColorScheme(.dark) }
+    }
+
+    private func heading(_ hotspots: Int, _ stories: Int) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text("WORLD EVENTS").font(.caption2.weight(.semibold)).tracking(3).foregroundStyle(Theme.teal)
+            Text(hotspots == 0 ? "No mapped stories yet" : "\(hotspots) hotspots · \(stories) stories").font(.caption2).foregroundStyle(Theme.muted)
+        }
+    }
+
+    private var windowPicker: some View {
+        HStack(spacing: 4) {
+            ForEach(EventWindow.allCases, id: \.self) { w in
+                Button { window = w; selected = nil } label: {
+                    Text(w.label).font(.caption2.weight(.semibold)).tracking(1).foregroundStyle(w == window ? Theme.teal : Theme.muted)
+                        .padding(.horizontal, 7).padding(.vertical, 3)
+                        .background(RoundedRectangle(cornerRadius: 6).fill(w == window ? Theme.teal.opacity(0.12) : .clear))
+                        .overlay(RoundedRectangle(cornerRadius: 6).stroke(w == window ? Theme.teal : Theme.outline, lineWidth: 0.8))
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(w == window ? .isSelected : [])
+            }
+        }
     }
 
     static func radius(_ size: CGSize) -> CGFloat { max(60, min(size.width / 2 - 46, size.height * 0.42)) }
@@ -238,8 +249,8 @@ struct WorldGlobe: View {
         // HUD labels for the busiest visible hotspots, skipping placements that would overlap
         var placed: [CGRect] = []
         for (cl0, p, z, coreR) in visible.filter({ $0.2 > 0.3 }).sorted(by: { $0.0.count > $1.0.count }).prefix(4) {
-            let name = Text(cl0.label.uppercased()).font(.system(size: 10, weight: .medium)).tracking(1.4).foregroundColor(Theme.text.opacity(0.9))
-                + Text("  \(cl0.count)").font(.system(size: 10, weight: .bold)).foregroundColor(Self.gold)
+            let name = Text(cl0.label.uppercased()).font(.caption2.weight(.medium)).tracking(1.4).foregroundColor(Theme.text.opacity(0.9))
+                + Text("  \(cl0.count)").font(.caption2.weight(.bold)).foregroundColor(Self.gold)
             let resolved = c.resolve(name)
             let ts = resolved.measure(in: CGSize(width: 300, height: 40))
             for (dx, dy) in [(1.0, -1.0), (-1.0, -1.0), (1.0, 1.0), (-1.0, 1.0)] as [(CGFloat, CGFloat)] {

@@ -24,8 +24,9 @@ struct LiveNowSection: View {
                 }
                 Spacer()
                 if media.liveChecking { ProgressView().controlSize(.small) }
-                else if !channels.isEmpty { Button { Task { await media.checkLive(force: true) } } label: { Image(systemName: "arrow.clockwise").foregroundStyle(Theme.muted) } }
+                else if !channels.isEmpty { Button { Task { await media.checkLive(force: true) } } label: { Image(systemName: "arrow.clockwise").foregroundStyle(Theme.muted) }.accessibilityLabel("Refresh live channels") }
                 Button(action: onAddChannel) { Image(systemName: "plus").font(.body.weight(.semibold)).foregroundStyle(Theme.teal) }.padding(.leading, 6)
+                    .accessibilityLabel("Add channel")
             }
             if channels.isEmpty {
                 VStack(spacing: 10) {
@@ -50,7 +51,7 @@ struct LiveNowSection: View {
                         if !offline.isEmpty {
                             Button { showOffline = true } label: {
                                 VStack(spacing: 8) {
-                                    Image(systemName: "moon.zzz.fill").font(.title2).foregroundStyle(Theme.muted)
+                                    Image(systemName: "moon.zzz.fill").font(.title2).foregroundStyle(Theme.muted).accessibilityHidden(true)
                                     Text("Offline · \(offline.count)").font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text)
                                     Text("Old episodes").font(.caption).foregroundStyle(Theme.teal)
                                 }
@@ -83,7 +84,7 @@ struct LiveCard: View {
                     if let t = st.thumbnailUrl { Thumb(url: t) } else { Theme.surfaceHighest }
                     HStack(spacing: 4) {
                         Circle().fill(.white).frame(width: 6, height: 6)
-                        Text("LIVE").font(.system(size: 10, weight: .bold)).tracking(1).foregroundStyle(.white)
+                        Text("LIVE").font(.caption2.weight(.bold)).tracking(1).foregroundStyle(.white)
                     }.padding(.horizontal, 6).padding(.vertical, 3).background(RoundedRectangle(cornerRadius: 5).fill(Theme.live)).padding(8)
                     if let v = st.viewers {
                         Text("\(formatCount(v)) watching").font(.caption2.weight(.medium)).foregroundStyle(.white)
@@ -91,6 +92,7 @@ struct LiveCard: View {
                             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing).padding(8)
                     }
                 }
+                .dynamicTypeSize(...DynamicTypeSize.accessibility1) // badges have to fit on the thumbnail
                 .frame(width: 220, height: 124).clipShape(RoundedRectangle(cornerRadius: 12))
                 Text(src.name).font(.caption.weight(.semibold)).foregroundStyle(Theme.text).lineLimit(1)
                 Text(st.title).font(.caption2).foregroundStyle(Theme.muted).lineLimit(1)
@@ -177,7 +179,7 @@ struct EpisodesScreen: View {
             }
             .background(Theme.bg)
             .navigationTitle(source.name).navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button { dismiss() } label: { Image(systemName: "xmark") } } }
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button { dismiss() } label: { Image(systemName: "xmark") }.accessibilityLabel("Close") } }
         }
         .task {
             do { episodes = try await Episodes.load(source, hideShorts: settings.mediaHideShorts) }
@@ -203,6 +205,7 @@ struct LiveViewer: View {
         VStack(spacing: 0) {
             HStack(spacing: 12) {
                 Button { dismiss() } label: { Image(systemName: "chevron.down").font(.title3.weight(.semibold)).foregroundStyle(.white) }
+                    .accessibilityLabel("Close player")
                 if live.indices.contains(idx) {
                     let s = live[idx].0, st = live[idx].1
                     VStack(alignment: .leading, spacing: 2) {
@@ -217,8 +220,11 @@ struct LiveViewer: View {
                         ForEach([15, 30, 60, 90], id: \.self) { m in Button("\(m) minutes") { sleepAt = Date().addingTimeInterval(Double(m) * 60) } }
                         if sleepAt != nil { Button("Cancel sleep timer", role: .destructive) { sleepAt = nil } }
                     } label: { Image(systemName: sleepAt == nil ? "moon" : "moon.fill").foregroundStyle(sleepAt == nil ? .white : Theme.gold) }
+                        .accessibilityLabel("Sleep timer")
+                        .accessibilityValue(sleepAt == nil ? "Off" : "On")
                     if let page = st.pageUrl {
                         Button { dismiss(); if let t = tm.current { tm.navigate(t, page) } } label: { Image(systemName: "safari").foregroundStyle(.white) }
+                            .accessibilityLabel("Open in browser")
                     }
                 } else { Spacer() }
             }
@@ -239,12 +245,12 @@ struct LiveViewer: View {
             }
 
             HStack(spacing: 28) {
-                RoundControl(icon: "backward.end.fill", enabled: live.count > 1) { step(live, idx, -1) }
+                RoundControl(icon: "backward.end.fill", label: "Previous channel", enabled: live.count > 1) { step(live, idx, -1) }
                 VStack(spacing: 2) {
-                    Text("\(live.isEmpty ? 0 : idx + 1)").font(.system(size: 30, weight: .bold, design: .rounded)).foregroundStyle(.white).monospacedDigit()
+                    Text("\(live.isEmpty ? 0 : idx + 1)").font(.system(.title, design: .rounded).weight(.bold)).foregroundStyle(.white).monospacedDigit()
                     Text("of \(live.count) on air").font(.caption2).foregroundStyle(.white.opacity(0.6))
-                }.frame(width: 90)
-                RoundControl(icon: "forward.end.fill", enabled: live.count > 1) { step(live, idx, 1) }
+                }.frame(minWidth: 90)
+                RoundControl(icon: "forward.end.fill", label: "Next channel", enabled: live.count > 1) { step(live, idx, 1) }
             }.padding(.vertical, 18)
 
             Text("ON AIR NOW").font(.caption.weight(.bold)).tracking(2).foregroundStyle(.white.opacity(0.5)).frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 16)
@@ -287,12 +293,13 @@ struct LiveViewer: View {
 
 struct RoundControl: View {
     let icon: String
+    let label: String
     var enabled = true
     let action: () -> Void
     var body: some View {
         Button(action: action) {
             Image(systemName: icon).font(.title3).foregroundStyle(.white.opacity(enabled ? 1 : 0.3))
                 .frame(width: 56, height: 56).background(Circle().fill(.white.opacity(0.1)))
-        }.disabled(!enabled)
+        }.disabled(!enabled).accessibilityLabel(label)
     }
 }

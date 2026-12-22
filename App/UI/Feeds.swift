@@ -83,7 +83,7 @@ struct MediaCard: View {
                 }
                 HStack(alignment: .top, spacing: 12) {
                     VStack(alignment: .leading, spacing: 4) {
-                        Text(item.title).font(.system(size: 15, weight: .semibold)).foregroundStyle(Theme.text).lineLimit(3).multilineTextAlignment(.leading)
+                        Text(item.title).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text).lineLimit(3).multilineTextAlignment(.leading)
                         HStack(spacing: 4) {
                             if video && !thumbs { Image(systemName: "play.fill").font(.caption2).foregroundStyle(Theme.teal) }
                             Text([showSource ? sourceName.nilIfBlank : nil, item.publishedAt > 0 ? timeAgo(item.publishedAt) : nil].compactMap { $0 }.joined(separator: " · "))
@@ -309,17 +309,17 @@ struct TopStoryCard: View {
                 ZStack(alignment: .topLeading) {
                     Thumb(url: thumb.thumbnailUrl!).aspectRatio(16 / 9, contentMode: .fit)
                     LinearGradient(colors: [.clear, .black.opacity(0.55)], startPoint: .center, endPoint: .bottom)
-                    Text("TOP STORY").font(.system(size: 11, weight: .bold)).tracking(0.8).foregroundStyle(Theme.bg)
+                    Text("TOP STORY").font(.caption2.weight(.bold)).tracking(0.8).foregroundStyle(Theme.bg)
                         .padding(.horizontal, 8).padding(.vertical, 3).background(RoundedRectangle(cornerRadius: 8).fill(Theme.news)).padding(12)
                     if thumb.type == .VIDEO { PlayBadge(size: 48).frame(maxWidth: .infinity, maxHeight: .infinity).onTapGesture { open(thumb) } }
                     Text("\(names.count) outlets" + (videos > 0 ? " · \(videos) video\(videos > 1 ? "s" : "")" : ""))
                         .font(.caption.weight(.medium)).foregroundStyle(.white).padding(12).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
                 }
             } else {
-                Text("TOP STORY · \(names.count) OUTLETS").font(.system(size: 11, weight: .bold)).tracking(0.8).foregroundStyle(Theme.news).padding([.top, .horizontal], 16)
+                Text("TOP STORY · \(names.count) OUTLETS").font(.caption2.weight(.bold)).tracking(0.8).foregroundStyle(Theme.news).padding([.top, .horizontal], 16)
             }
             VStack(alignment: .leading, spacing: 8) {
-                Text(displayTitle(lead.title)).font(.system(size: 20, weight: .bold)).foregroundStyle(Theme.text).lineLimit(4)
+                Text(displayTitle(lead.title)).font(.title3.weight(.bold)).foregroundStyle(Theme.text).lineLimit(4)
                 if !lead.snippet.isBlank { Text(lead.snippet).font(.subheadline).foregroundStyle(Theme.text.opacity(0.78)).lineLimit(3) }
                 OutletBadges(names: names, max: 4).padding(.top, 2)
                 Divider().overlay(Theme.outlineVariant)
@@ -352,7 +352,7 @@ struct StoryCard: View {
                 HStack(alignment: .top, spacing: 12) {
                     VStack(alignment: .leading, spacing: 5) {
                         OutletBadges(names: names)
-                        Text(displayTitle(lead.title)).font(.system(size: 15, weight: .semibold)).foregroundStyle(Theme.text).lineLimit(3)
+                        Text(displayTitle(lead.title)).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text).lineLimit(3)
                         if !lead.snippet.isBlank && !video { Text(lead.snippet).font(.caption).foregroundStyle(Theme.text.opacity(0.75)).lineLimit(2) }
                     }
                     Spacer(minLength: 0)

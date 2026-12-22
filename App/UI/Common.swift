@@ -107,27 +107,32 @@ struct QuickChip: View {
         Button(action: action) {
             HStack(spacing: 5) {
                 if let dot { Circle().fill(dot).frame(width: 7, height: 7) }
-                if let icon { Image(systemName: icon).font(.system(size: 11, weight: .semibold)).foregroundStyle(selected ? accent : Theme.muted) }
+                if let icon { Image(systemName: icon).font(.caption2.weight(.semibold)).foregroundStyle(selected ? accent : Theme.muted).accessibilityHidden(true) }
                 Text(label).font(.subheadline.weight(.medium)).lineLimit(1).foregroundStyle(selected ? accent : Theme.text)
                 if let count, count > 0 {
                     Text(count > 99 ? "99+" : "\(count)").font(.caption2.weight(.semibold)).foregroundStyle(selected ? accent : Theme.muted)
                 }
             }
-            .padding(.horizontal, 12).frame(height: 34)
+            .padding(.horizontal, 12).padding(.vertical, 5).frame(minHeight: 34)
             .background(Capsule().fill(selected ? accent.opacity(0.18) : .clear))
             .overlay(Capsule().stroke(selected ? accent : Theme.outline, lineWidth: 1))
             .opacity(dim ? 0.5 : 1)
-        }.buttonStyle(.plain)
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(selected ? .isSelected : [])
     }
 }
 
 struct LetterAvatar: View {
     let host: String
     var size: CGFloat = 36
+    @ScaledMetric(relativeTo: .body) var textScale: CGFloat = 1
     var body: some View {
         let h = host.removingPrefix("www.")
-        Text(String(h.first ?? "?").uppercased()).font(.system(size: size * 0.45, weight: .bold)).foregroundStyle(Theme.bg)
-            .frame(width: size, height: size).background(RoundedRectangle(cornerRadius: size * 0.3).fill(outletColor(h)))
+        let side = size * min(textScale, 1.5) // grows with the text beside it, but leaves that text room
+        Text(String(h.first ?? "?").uppercased()).font(.system(size: side * 0.45, weight: .bold)).foregroundStyle(Theme.bg)
+            .frame(width: side, height: side).background(RoundedRectangle(cornerRadius: side * 0.3).fill(outletColor(h)))
+            .accessibilityHidden(true)
     }
 }
 
