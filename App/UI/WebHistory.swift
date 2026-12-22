@@ -86,8 +86,8 @@ struct WebHistorySheet: View {
             original = subjects[0]
             if let d = Wayback.captureDate(tab.url) { year = d.year ?? thisYear; month = d.month ?? 1 }
             else {
-                // a parked site most likely wants "the last time it was real": start at today and let the archive find it
-                year = tab.parked ? thisYear : thisYear - 5
+                // a parked or dead site most likely wants "the last time it was real": start at today and let the archive find it
+                year = tab.parked || tab.loadFailure != nil ? thisYear : thisYear - 5
                 month = Calendar.current.component(.month, from: Date())
             }
         }
