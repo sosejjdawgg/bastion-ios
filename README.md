@@ -35,5 +35,6 @@ With a free Apple ID the app has to be re-signed every **7 days**. AltStore does
 
 - `Core/` is a Swift package with the shared logic: feed parsing, the source resolver, curation and filtering, the filter engine and Safari-rule converter, Wayback, search, geo, and live and episode probes. It has no UIKit dependency and is tested with `swift test`, which runs on macOS and Linux.
 - `App/` is the SwiftUI app.
+- `App/Resources/fighter/` is the kung fu stickman on the home page, drawn with [three.js](https://threejs.org) (MIT, bundled). It runs offline in its own web view.
 - `project.yml` is an [XcodeGen](https://github.com/yonaskolb/XcodeGen) spec. To build locally, run `xcodegen generate` and open `Bastion.xcodeproj`.
 - `.github/workflows/ios.yml` runs the core tests, then builds an unsigned release `.ipa` and publishes it.
