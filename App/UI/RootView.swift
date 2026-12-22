@@ -85,10 +85,14 @@ struct TabScreen: View {
                 case .web:
                     if let wv = tab.webView {
                         VStack(spacing: 0) {
-                            if tab.noticeDismissedFor != tab.url { RedirectNotice(tab: tab) }
-                            if Wayback.isArchived(tab.url) { ArchiveBanner(tab: tab) }
+                            if tab.loadFailure == nil {
+                                if tab.noticeDismissedFor != tab.url { RedirectNotice(tab: tab) }
+                                if Wayback.isArchived(tab.url) { ArchiveBanner(tab: tab) }
+                            }
                             WebViewHost(webView: wv).ignoresSafeArea(.container, edges: .bottom)
+                                .accessibilityHidden(tab.loadFailure != nil)
                         }
+                        .overlay { if let f = tab.loadFailure { LoadErrorView(tab: tab, failure: f) } }
                     }
                 }
                 if let a = stats.liveAlert, a.tab == tab.id { AlertToast(alert: a.alert) { stats.liveAlert = nil }.padding(.top, 8).transition(.move(edge: .top).combined(with: .opacity)) }
@@ -145,7 +149,7 @@ struct BottomBar: View {
                     shieldButton(accent)
                     Button { router.sheet = .address } label: {
                         HStack(spacing: 6) {
-                            if tab.content == .web && tab.url.hasPrefix("https") { Image(systemName: "lock.fill").font(.caption2).foregroundStyle(Theme.muted) }
+                            if tab.content == .web && tab.loadFailure == nil && tab.url.hasPrefix("https") { Image(systemName: "lock.fill").font(.caption2).foregroundStyle(Theme.muted) }
                             Text(tab.content == .results ? tab.query : (URLs.host(tab.url)?.removingPrefix("www.") ?? tab.url))
                                 .font(.subheadline).foregroundStyle(Theme.text).lineLimit(1)
                             Spacer(minLength: 0)
